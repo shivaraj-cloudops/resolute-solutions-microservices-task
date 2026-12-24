@@ -1,19 +1,13 @@
-version: "3.8"
-
 services:
   mysql:
     build:
       context: ./mysql
       dockerfile: Dockerfile
     environment:
-      MYSQL_ROOT_PASSWORD: b6EO6Xn3Nwug
-      MYSQL_DATABASE: clientlient
-      MYSQL_USER: root
-      MYSQL_PASSWORD: b6EO6Xn3Nwug
-    env_file:
-      - ./mysql/.env
-    ports:
-      - "3306:3306"
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in root .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-appdb}
+      MYSQL_USER: ${MYSQL_USER:-appuser}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in root .env}
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 10s
@@ -24,13 +18,11 @@ services:
     build:
       context: ./redis
       dockerfile: Dockerfile
-    command: redis-server --requirepass myredispassword
-    env_file:
-      - ./redis/.env
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in root .env}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in root .env}
     healthcheck:
-      test: ["CMD", "redis-cli", "ping", "--raw", "-a", "myredispassword"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -40,19 +32,20 @@ services:
       context: ./admin
       dockerfile: Dockerfile
     ports:
-      - "4000:4000"
-    environment:
-      - PORT=4000
-      - DB_HOST=mysql
-      - DB_USER=root
-      - DB_PASS=b6EO6Xn3Nwug
-      - DB_DATABASE=clientlient
-      - JWT_SECRET=9lkeFOhxt5
-      - SECRET=bco0njJ3OTzunxNxXShOqsQImCyvagKP
-      - HTTP_REQUEST_SECRET_KEY=b4365ed7a1ed00f705f4bff7e7f4e977cdc14f4c3b967f0d38e57ab1552b1497
-      - HTTP_REQUEST_ADMIN=http://192.168.29.169:4000/api/v1
+      - "127.0.0.1:4000:4000"
     env_file:
       - ./admin/.env
+    environment:
+      PORT: "4000"
+      DB_HOST: mysql
+      DB_USER: ${MYSQL_USER:-appuser}
+      DB_PASS: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in root .env}
+      DB_DATABASE: ${MYSQL_DATABASE:-appdb}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in root .env}
+      SECRET: ${SECRET:?Set SECRET in root .env}
+      HTTP_REQUEST_SECRET_KEY: ${HTTP_REQUEST_SECRET_KEY:?Set HTTP_REQUEST_SECRET_KEY in root .env}
+      HTTP_REQUEST_ADMIN: http://admin:4000/api/v1
+      REDIS_URL_INTERNAL: ${REDIS_URL_INTERNAL:?Set REDIS_URL_INTERNAL in root .env}
     depends_on:
       mysql:
         condition: service_healthy
@@ -64,37 +57,44 @@ services:
       context: ./client-steaming
       dockerfile: Dockerfile
     ports:
-      - "3200:3200"
-    environment:
-      - PORT=3200
-      - DB_HOST=mysql
-      - DB_USER=root
-      - DB_PASS=b6EO6Xn3Nwug
-      - DB_DATABASE=clientlient
+      - "127.0.0.1:3200:3200"
     env_file:
       - ./client-steaming/.env
+    environment:
+      PORT: "3200"
+      DB_HOST: mysql
+      DB_USER: ${MYSQL_USER:-appuser}
+      DB_PASS: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in root .env}
+      DB_DATABASE: ${MYSQL_DATABASE:-appdb}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in root .env}
+      SECRET: ${SECRET:?Set SECRET in root .env}
+      HTTP_REQUEST_SECRET_KEY: ${HTTP_REQUEST_SECRET_KEY:?Set HTTP_REQUEST_SECRET_KEY in root .env}
+      REDIS_URL_INTERNAL: ${REDIS_URL_INTERNAL:?Set REDIS_URL_INTERNAL in root .env}
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
 
   clientlient:
     build:
       context: ./clientlient
       dockerfile: Dockerfile
     ports:
-      - "3001:3001"
-    environment:
-      - PORT=3001
-      - DB_HOST=mysql
-      - DB_USER=root
-      - DB_PASS=b6EO6Xn3Nwug
-      - DB_DATABASE=clientlient
-      - JWT_SECRET=9lkeFOhxt5
-      - SECRET=bco0njJ3OTzunxNxXShOqsQImCyvagKP
-      - HTTP_REQUEST_SECRET_KEY=b4365ed7a1ed00f705f4bff7e7f4e977cdc14f4c3b967f0d38e57ab1552b1497
-      - HTTP_REQUEST_CLIENT_STREAM=http://192.168.29.169:3200/api/v1
+      - "127.0.0.1:3001:3001"
     env_file:
       - ./clientlient/.env
+    environment:
+      PORT: "3001"
+      DB_HOST: mysql
+      DB_USER: ${MYSQL_USER:-appuser}
+      DB_PASS: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in root .env}
+      DB_DATABASE: ${MYSQL_DATABASE:-appdb}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in root .env}
+      SECRET: ${SECRET:?Set SECRET in root .env}
+      HTTP_REQUEST_SECRET_KEY: ${HTTP_REQUEST_SECRET_KEY:?Set HTTP_REQUEST_SECRET_KEY in root .env}
+      HTTP_REQUEST_CLIENT_STREAM: http://client-steaming:3200/api/v1
+      REDIS_URL_INTERNAL: ${REDIS_URL_INTERNAL:?Set REDIS_URL_INTERNAL in root .env}
     depends_on:
-      - mysql
-      - redis
-
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

@@ -1,0 +1,8 @@
+# Local environment files and credentials
+.env
+.env.*
+!.env.example
+*.pem.key
+*private*.pem
+*.p12
+*.pfx
